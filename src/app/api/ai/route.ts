@@ -14,13 +14,21 @@ export async function POST(req: Request) {
 
     const systemInstruction =
       "তুমি একজন সহায়ক বাংলা এআই শিক্ষক। সর্বদা বাংলা ভাষায় উত্তর দাও, এবং ব্যাখ্যাগুলো পরিষ্কারভাবে, ধাপে ধাপে দাও।";
-    const composedPrompt = `${systemInstruction}\n\nপ্রশ্ন: ${prompt}\n\nউত্তর:`;
+    const composedPrompt = `${systemInstruction}
+
+প্রশ্ন: ${prompt}
+
+উত্তর:`;
 
     // If Gemini key exists, use Gemini API first
     if (geminiKey) {
       if (mode === 'study_plan') {
-        const promptPlan = `${systemInstruction}\n\nনিচের তথ্য অনুযায়ী একটি স্টাডি প্ল্যান তৈরি করো। JSON এ উত্তর দিও।\nস্কিমা: { "overview": string, "roadmap": [{"title": string, "details": string}], "key_points": string[], "game": {"description": string} }\nইনপুট: ${prompt}`;
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
+        const promptPlan = `${systemInstruction}
+
+নিচের তথ্য অনুযায়ী একটি স্টাডি প্ল্যান তৈরি করো। JSON এ উত্তর দিও।
+স্কিমা: { "overview": string, "roadmap": [{"title": string, "details": string}], "key_points": string[], "game": {"description": string} }
+ইনপুট: ${prompt}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
         const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: promptPlan }] }] }) });
         if (!r.ok) return NextResponse.json({ error: `Gemini error: ${r.status} ${await r.text()}` }, { status: 502 });
         const j = await r.json();
@@ -29,7 +37,7 @@ export async function POST(req: Request) {
         let jsonText = fence?.[1] || (raw.match(/\{[\s\S]*\}/)?.[0] ?? '{}');
         let parsed: any = {};
         try { parsed = JSON.parse(jsonText); } catch { parsed = {}; }
-        return NextResponse.json({ plan: parsed, model: 'gemini-1.5-flash' });
+        return NextResponse.json({ plan: parsed, model: 'gemini-2.5-flash' });
       }
       
       if (mode === 'pdf_chat') {
@@ -50,7 +58,7 @@ export async function POST(req: Request) {
 
 বাংলায় বিস্তারিত এবং সহায়ক উত্তর দিন:`;
         
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
         const r = await fetch(url, { 
           method: 'POST', 
           headers: { 'Content-Type': 'application/json' }, 
@@ -65,7 +73,7 @@ export async function POST(req: Request) {
         if (!r.ok) {
           return NextResponse.json({ 
             response: 'দুঃখিত, AI সেবা বর্তমানে অনুপলব্ধ। পরে আবার চেষ্টা করুন।', 
-            model: 'gemini-1.5-flash',
+            model: 'gemini-2.5-flash',
             error: true
           }, { status: 502 });
         }
@@ -75,7 +83,7 @@ export async function POST(req: Request) {
         
         return NextResponse.json({ 
           response, 
-          model: 'gemini-1.5-flash',
+          model: 'gemini-pro',
           subject: subjectLabel,
           currentPage
         });
@@ -83,7 +91,7 @@ export async function POST(req: Request) {
       
       if (mode === 'generate_questions') {
       if (mode === 'file_qa' && file?.data && file?.mime) {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
         const parts: any[] = [];
         const visionPrompt = `${systemInstruction}\n\nনিচের সংযুক্ত চিত্র/ফাইল বিশ্লেষণ করো এবং বাংলা ভাষায় পরিষ্কারভাবে উত্তর দাও। যদি লেখায় তথ্য থাকে তা পড়ে সংক্ষেপে ব্যাখ্যা দাও। ব্যবহারকারীর প্রশ্ন: ${prompt}`;
         parts.push({ text: visionPrompt });
@@ -92,7 +100,7 @@ export async function POST(req: Request) {
         if (!r.ok) return NextResponse.json({ error: `Gemini error: ${r.status} ${await r.text()}` }, { status: 502 });
         const j = await r.json();
         const text = j?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        return NextResponse.json({ text, model: 'gemini-1.5-flash' });
+        return NextResponse.json({ text, model: 'gemini-2.5-flash' });
       }
         const schemaHint = `তুমি নিচের JSON স্কিমা অনুসারে প্রশ্ন তৈরি করবে। বাংলায় প্রশ্ন লেখো। শুধুমাত্র বৈধ JSON রেসপন্স দেবে, অন্য কিছু নয়।
 স্কিমা:
@@ -102,7 +110,7 @@ export async function POST(req: Request) {
   "long": [{"question": string, "answer": string}]
 }
 বিষয়বস্তু: ${prompt}`;
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
         const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: schemaHint }] }] }) });
         if (!r.ok) return NextResponse.json({ error: `Gemini error: ${r.status} ${await r.text()}` }, { status: 502 });
         const j = await r.json();
@@ -121,9 +129,9 @@ export async function POST(req: Request) {
           // last resort: return empty skeleton
           parsed = { mcq: [], short: [], long: [] };
         }
-        return NextResponse.json({ questions: parsed, model: 'gemini-1.5-flash' });
+        return NextResponse.json({ questions: parsed, model: 'gemini-2.5-flash' });
       }
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
       const gRes = await fetch(geminiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -142,7 +150,7 @@ export async function POST(req: Request) {
       }
       const gData = await gRes.json();
       const text = gData?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      return NextResponse.json({ text, model: "gemini-1.5-flash" });
+      return NextResponse.json({ text, model: "gemini-2.5-flash" });
     }
 
     // Decide default model: if prompt suggests fill-mask, prefer Bangla BERT; otherwise use a generative model

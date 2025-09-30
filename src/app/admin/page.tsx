@@ -158,92 +158,166 @@ export default function AdminPage() {
           mode:'generate_questions', 
           prompt: `class: ${classNameValue}, subject: ${subject}, topic: ${genTopic}` 
         }),
-        signal: AbortSignal.timeout(30000) // 30 seconds for AI
+        signal: AbortSignal.timeout(45000) // 45 seconds for AI
       });
       
       if(!res.ok) { 
-        throw new Error(`AI API failed: ${res.status} ${res.statusText}`);
+        const errorText = await res.text();
+        throw new Error(`AI API failed: ${res.status} ${res.statusText} - ${errorText}`);
       }
       
       const data = await res.json();
+      console.log('AI Response:', data); // Debug log
+      
       const q = data?.questions || {};
       let savedCount = 0;
+      let errors = [];
       
       // Save MCQs
-      if (Array.isArray(q.mcq)) {
-        for (const m of q.mcq) {
+      if (Array.isArray(q.mcq) && q.mcq.length > 0) {
+        console.log(`Saving ${q.mcq.length} MCQ questions...`);
+        for (const [index, m] of q.mcq.entries()) {
           try {
+            if (!m.question || !m.options || !Array.isArray(m.options) || m.options.length < 4) {
+              console.warn(`MCQ ${index + 1} has invalid structure:`, m);
+              continue;
+            }
+            
             const payload = {
               class_name: classNameValue,
               subject,
-              question: m.question || '',
-              option1: (m.options && m.options[0]) || '',
-              option2: (m.options && m.options[1]) || '',
-              option3: (m.options && m.options[2]) || '',
-              option4: (m.options && m.options[3]) || '',
-              correct_option: (typeof m.correct_index === 'number' ? m.correct_index + 1 : 1)
+              question: m.question.trim(),
+              option1: m.options[0]?.trim() || '',
+              option2: m.options[1]?.trim() || '',
+              option3: m.options[2]?.trim() || '',
+              option4: m.options[3]?.trim() || '',
+              correct_option: (typeof m.correct_index === 'number' && m.correct_index >= 0 && m.correct_index <= 3) 
+                ? m.correct_index + 1 : 1
             };
+            
+            console.log(`Saving MCQ ${index + 1}:`, payload);
+            
             const r = await fetch(`${API}/mcq/question/`, { 
               method:'POST', 
               headers:{'Content-Type':'application/json'}, 
               body: JSON.stringify(payload),
-              signal: AbortSignal.timeout(10000)
+              signal: AbortSignal.timeout(15000)
             });
-            if(r.ok) savedCount++;
+            
+            if(r.ok) {
+              savedCount++;
+              console.log(`MCQ ${index + 1} saved successfully`);
+            } else {
+              const errorText = await r.text();
+              errors.push(`MCQ ${index + 1}: ${r.status} ${errorText}`);
+            }
           } catch (e) {
-            console.warn('Failed to save MCQ:', e);
+            const error = `MCQ ${index + 1}: ${e instanceof Error ? e.message : 'Unknown error'}`;
+            console.warn(error);
+            errors.push(error);
           }
         }
       }
       
       // Save shorts
-      if (Array.isArray(q.short)) {
-        for (const s of q.short) {
+      if (Array.isArray(q.short) && q.short.length > 0) {
+        console.log(`Saving ${q.short.length} short questions...`);
+        for (const [index, s] of q.short.entries()) {
           try {
+            if (!s.question || !s.answer) {
+              console.warn(`Short question ${index + 1} has invalid structure:`, s);
+              continue;
+            }
+            
+            const payload = { 
+              class_name: classNameValue, 
+              subject, 
+              question: s.question.trim(), 
+              answer: s.answer.trim() 
+            };
+            
+            console.log(`Saving Short ${index + 1}:`, payload);
+            
             const r = await fetch(`${API}/short/question/`, { 
               method:'POST', 
               headers:{'Content-Type':'application/json'}, 
-              body: JSON.stringify({ 
-                class_name: classNameValue, 
-                subject, 
-                question: s.question || '', 
-                answer: s.answer || '' 
-              }),
-              signal: AbortSignal.timeout(10000)
+              body: JSON.stringify(payload),
+              signal: AbortSignal.timeout(15000)
             });
-            if(r.ok) savedCount++;
+            
+            if(r.ok) {
+              savedCount++;
+              console.log(`Short question ${index + 1} saved successfully`);
+            } else {
+              const errorText = await r.text();
+              errors.push(`Short ${index + 1}: ${r.status} ${errorText}`);
+            }
           } catch (e) {
-            console.warn('Failed to save short question:', e);
+            const error = `Short ${index + 1}: ${e instanceof Error ? e.message : 'Unknown error'}`;
+            console.warn(error);
+            errors.push(error);
           }
         }
       }
       
       // Save longs
-      if (Array.isArray(q.long)) {
-        for (const l of q.long) {
+      if (Array.isArray(q.long) && q.long.length > 0) {
+        console.log(`Saving ${q.long.length} long questions...`);
+        for (const [index, l] of q.long.entries()) {
           try {
+            if (!l.question || !l.answer) {
+              console.warn(`Long question ${index + 1} has invalid structure:`, l);
+              continue;
+            }
+            
+            const payload = { 
+              class_name: classNameValue, 
+              subject, 
+              question: l.question.trim(), 
+              answer: l.answer.trim() 
+            };
+            
+            console.log(`Saving Long ${index + 1}:`, payload);
+            
             const r = await fetch(`${API}/long/question/`, { 
               method:'POST', 
               headers:{'Content-Type':'application/json'}, 
-              body: JSON.stringify({ 
-                class_name: classNameValue, 
-                subject, 
-                question: l.question || '', 
-                answer: l.answer || '' 
-              }),
-              signal: AbortSignal.timeout(10000)
+              body: JSON.stringify(payload),
+              signal: AbortSignal.timeout(15000)
             });
-            if(r.ok) savedCount++;
+            
+            if(r.ok) {
+              savedCount++;
+              console.log(`Long question ${index + 1} saved successfully`);
+            } else {
+              const errorText = await r.text();
+              errors.push(`Long ${index + 1}: ${r.status} ${errorText}`);
+            }
           } catch (e) {
-            console.warn('Failed to save long question:', e);
+            const error = `Long ${index + 1}: ${e instanceof Error ? e.message : 'Unknown error'}`;
+            console.warn(error);
+            errors.push(error);
           }
         }
       }
       
-      alert(`AI generation complete! Saved ${savedCount} questions.`);
+      // Show results
+      const totalGenerated = (q.mcq?.length || 0) + (q.short?.length || 0) + (q.long?.length || 0);
+      let message = `AI generation complete!\n\nGenerated: ${totalGenerated} questions\nSaved: ${savedCount} questions`;
+      
+      if (errors.length > 0) {
+        message += '\n\nErrors (' + errors.length + '):\n' + errors.slice(0, 5).join('\n');
+        if (errors.length > 5) {
+          message += '\n... and ' + (errors.length - 5) + ' more errors (check console for details)';
+        }
+        console.error('Save errors:', errors);
+      }
+      
+      alert(message);
       await fetchList();
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Unknown error';
+      console.error('AI generation failed:', e);
       alert(`AI generation failed: ${message}`);
     } finally {
       setAiLoading(false);
